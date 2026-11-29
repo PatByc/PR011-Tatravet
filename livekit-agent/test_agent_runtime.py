@@ -1,7 +1,7 @@
 import os
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, PropertyMock, patch
+from unittest.mock import patch
 
 for name in (
     "LIVEKIT_URL",
@@ -14,22 +14,22 @@ for name in (
 
 from agent import (  # noqa: E402
     GPTLiveAssistant,
-    _client_delegation_result,
+    GPT_LIVE_BACKEND_ADDENDUM,
     _is_terminal_farewell,
     _sip_caller_number,
     variant,
 )
 from livekit import rtc  # noqa: E402
-from livekit.agents import Agent  # noqa: E402
 
 
 class AgentRuntimeTests(unittest.TestCase):
-    def test_client_delegation_uses_gpt_live_without_a_backend_model(self) -> None:
+    def test_responses_delegation_has_faq_tool_and_safety_instructions(self) -> None:
         assistant = GPTLiveAssistant()
-        self.assertEqual("client", variant["delegation"])
-        self.assertNotIn("backend_model", variant)
-        self.assertEqual([], assistant.tools)
-        self.assertIn("vector similarity alone does not establish relevance", assistant.instructions)
+        self.assertEqual("responses", variant["delegation"])
+        self.assertEqual("gpt-5.4-mini", variant["backend_model"])
+        self.assertEqual(["search_pr011_faq"], [tool.info.name for tool in assistant.tools])
+        self.assertIn("do not call any tool", GPT_LIVE_BACKEND_ADDENDUM)
+        self.assertIn("Vector similarity alone does not establish relevance", GPT_LIVE_BACKEND_ADDENDUM)
         self.assertIn("najbliższą całodobową lecznicą weterynaryjną", assistant.instructions)
 
     def test_runtime_values_are_inside_context(self) -> None:
@@ -90,55 +90,6 @@ class AgentRuntimeTests(unittest.TestCase):
                 )
             )
         )
-
-
-class ClientDelegationTests(unittest.IsolatedAsyncioTestCase):
-    async def test_client_result_is_returned_to_gpt_live_and_pending_state_clears(self) -> None:
-        assistant = GPTLiveAssistant()
-        delegation = SimpleNamespace(id="synthetic-delegation", pending_transcript="Czy wykonujecie USG?")
-        assistant._pending_delegations.add(delegation.id)
-        with patch(
-            "agent._client_delegation_result",
-            new=AsyncMock(return_value=("Tak, wykonujemy USG.", "Speak the approved answer.", "ok")),
-        ), patch.object(Agent, "duplex_session", new_callable=PropertyMock) as duplex:
-            await assistant._resolve_delegation(delegation)
-        duplex.return_value.append_instructions.assert_called_once_with(
-            "Speak the approved answer.", delegation_id=delegation.id
-        )
-        duplex.return_value.append_commentary.assert_called_once_with(
-            "Tak, wykonujemy USG.", delegation_id=delegation.id
-        )
-        self.assertFalse(assistant._pending_delegations)
-
-    async def test_possible_emergency_skips_faq_and_returns_safety_decision_to_gpt_live(self) -> None:
-        with patch("agent.query_pr011_faq", new_callable=AsyncMock) as lookup:
-            commentary, instruction, status = await _client_delegation_result(
-                "Mój pies nie może oddychać. Czy jesteście otwarci?"
-            )
-        lookup.assert_not_awaited()
-        self.assertEqual("possible_emergency", status)
-        self.assertIn("urgent veterinary safety policy", instruction)
-        self.assertNotIn("godzin", commentary)
-
-    async def test_hours_use_only_approved_matching_faq(self) -> None:
-        unrelated = {"metadata": {"source": "KB_PR011_Tatravet_v2.md"}, "data": "Badania krwi\n\nOdpowiedź o badaniach."}
-        with patch("agent.query_pr011_faq", new_callable=AsyncMock, return_value=[unrelated]) as lookup:
-            commentary, _, status = await _client_delegation_result("W jakich godzinach pracujecie w sobotę?")
-        lookup.assert_awaited_once()
-        self.assertEqual("missing", status)
-        self.assertEqual("Nie mam potwierdzonych godzin otwarcia na ten dzień. Najlepiej sprawdzić to bezpośrednio z personelem Tatravet.", commentary)
-
-    async def test_only_approved_faq_entries_reach_gpt_live(self) -> None:
-        results = [
-            {"metadata": {"source": "unapproved"}, "data": "Czy wykonujecie USG?\n\nNie."},
-            {"metadata": {"source": "KB_PR011_Tatravet_v2.md"}, "data": "Czy wykonujecie USG?\n\nTak, wykonujemy USG."},
-        ]
-        with patch("agent.query_pr011_faq", new_callable=AsyncMock, return_value=results):
-            commentary, instruction, status = await _client_delegation_result("Czy wykonujecie USG?")
-        self.assertEqual("retrieved", status)
-        self.assertIn("Tak, wykonujemy USG.", commentary)
-        self.assertNotIn("Odpowiedź: Nie.", commentary)
-        self.assertIn("directly answers", instruction)
 
 
 if __name__ == "__main__":
