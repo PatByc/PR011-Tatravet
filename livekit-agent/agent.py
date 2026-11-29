@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import AsyncIterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -144,12 +145,84 @@ except KeyError as exc:
     ) from exc
 
 
+class DelegationAudioGate:
+    """Drop voice output while a Responses delegation is resolving."""
+
+    def __init__(self) -> None:
+        self.pending: set[str] = set()
+        self.response_has_calls: dict[str, bool] = {}
+
+    @property
+    def active(self) -> bool:
+        return bool(self.pending)
+
+    def on_server_event(self, event: dict) -> bool:
+        """Update gate state; return whether queued audio should be cleared."""
+        kind = event.get("type")
+        if kind == "session.delegation.created":
+            delegation = event.get("delegation") or {}
+            delegation_id = delegation.get("id")
+            if delegation.get("target") == "responses" and isinstance(delegation_id, str):
+                self.pending.add(delegation_id)
+                return True
+        elif kind == "response.event":
+            delegation_id = event.get("delegation_id")
+            if delegation_id not in self.pending:
+                return False
+            response = event.get("event") or {}
+            response_kind = response.get("type")
+            if response_kind == "response.created":
+                self.response_has_calls[delegation_id] = False
+            elif response_kind == "response.output_item.done":
+                item = response.get("item") or {}
+                if item.get("type") == "function_call" and item.get("status") == "completed":
+                    self.response_has_calls[delegation_id] = True
+            elif response_kind == "response.completed":
+                if not self.response_has_calls.pop(delegation_id, False):
+                    self.pending.discard(delegation_id)
+            elif response_kind in ("response.failed", "response.incomplete"):
+                self.response_has_calls.pop(delegation_id, None)
+                self.pending.discard(delegation_id)
+        elif kind == "session.closed":
+            self.pending.clear()
+            self.response_has_calls.clear()
+        return False
+
+    def on_caller_speech_started(self) -> None:
+        # A new caller turn can supersede the delegated question, including an emergency.
+        self.pending.clear()
+        self.response_has_calls.clear()
+
+
 class GPTLiveAssistant(Agent):
     def __init__(self, caller_number: str | None = None, clinic_status: str = "unknown") -> None:
         super().__init__(
             instructions=_session_instructions(GPT_LIVE_ADDENDUM, caller_number, clinic_status),
             tools=[search_pr011_faq],
         )
+        self._audio_gate = DelegationAudioGate()
+
+    async def on_enter(self) -> None:
+        self.duplex_session.on("openai_server_event_received", self._on_server_event)
+        self.duplex_session.on("input_speech_started", self._on_caller_speech_started)
+
+    def _on_server_event(self, event: dict) -> None:
+        if self._audio_gate.on_server_event(event):
+            if (audio_output := self.session.output.audio) is not None:
+                audio_output.clear_buffer()
+
+    def _on_caller_speech_started(self, _event) -> None:
+        self._audio_gate.on_caller_speech_started()
+
+    async def realtime_audio_output_node(
+        self, audio: AsyncIterable[rtc.AudioFrame], model_settings
+    ) -> AsyncIterable[rtc.AudioFrame]:
+        muted_message = self._audio_gate.active
+        async for frame in audio:
+            if self._audio_gate.active:
+                muted_message = True
+            if not muted_message:
+                yield frame
 
 
 class CascadedRAGAssistant(Agent):

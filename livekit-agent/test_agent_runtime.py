@@ -1,7 +1,7 @@
 import os
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 for name in (
     "LIVEKIT_URL",
@@ -13,6 +13,7 @@ for name in (
     os.environ.setdefault(name, "test-only")
 
 from agent import (  # noqa: E402
+    DelegationAudioGate,
     GPTLiveAssistant,
     GPT_LIVE_BACKEND_ADDENDUM,
     _is_terminal_farewell,
@@ -20,6 +21,7 @@ from agent import (  # noqa: E402
     variant,
 )
 from livekit import rtc  # noqa: E402
+from livekit.agents import Agent  # noqa: E402
 
 
 class AgentRuntimeTests(unittest.TestCase):
@@ -90,6 +92,110 @@ class AgentRuntimeTests(unittest.TestCase):
                 )
             )
         )
+
+
+class DelegationAudioGateTests(unittest.TestCase):
+    def test_delegation_clears_queued_voice_audio(self) -> None:
+        assistant = GPTLiveAssistant()
+        with patch.object(Agent, "session", new_callable=PropertyMock) as session:
+            assistant._on_server_event({
+                "type": "session.delegation.created",
+                "delegation": {"id": "faq-1", "target": "responses"},
+            })
+        session.return_value.output.audio.clear_buffer.assert_called_once()
+
+    def test_mutes_through_faq_tool_and_releases_after_backend_answer(self) -> None:
+        gate = DelegationAudioGate()
+        self.assertTrue(gate.on_server_event({
+            "type": "session.delegation.created",
+            "delegation": {"id": "faq-1", "target": "responses"},
+        }))
+        self.assertTrue(gate.active)
+        gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.created"},
+        })
+        gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.output_item.done", "item": {
+                "type": "function_call", "status": "completed",
+            }},
+        })
+        gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.completed"},
+        })
+        self.assertTrue(gate.active)
+        gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.created"},
+        })
+        gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.completed"},
+        })
+        self.assertFalse(gate.active)
+
+    def test_failed_delegation_and_new_caller_turn_release_gate(self) -> None:
+        gate = DelegationAudioGate()
+        gate.on_server_event({"type": "session.delegation.created", "delegation": {
+            "id": "faq-1", "target": "responses",
+        }})
+        gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.failed"},
+        })
+        self.assertFalse(gate.active)
+        gate.on_server_event({"type": "session.delegation.created", "delegation": {
+            "id": "faq-2", "target": "responses",
+        }})
+        gate.on_caller_speech_started()
+        self.assertFalse(gate.active)
+
+
+class DelegationAudioOutputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_filler_message_is_dropped_but_later_answer_passes(self) -> None:
+        assistant = GPTLiveAssistant()
+
+        async def frames(*values):
+            for value in values:
+                yield value
+
+        assistant._audio_gate.on_server_event({
+            "type": "session.delegation.created",
+            "delegation": {"id": "faq-1", "target": "responses"},
+        })
+        filler = [frame async for frame in assistant.realtime_audio_output_node(
+            frames("filler-audio"), None
+        )]
+        self.assertEqual([], filler)
+        assistant._audio_gate.on_server_event({
+            "type": "response.event", "delegation_id": "faq-1",
+            "event": {"type": "response.completed"},
+        })
+        answer = [frame async for frame in assistant.realtime_audio_output_node(
+            frames("answer-audio"), None
+        )]
+        self.assertEqual(["answer-audio"], answer)
+
+    async def test_partial_filler_does_not_resume_after_backend_finishes(self) -> None:
+        assistant = GPTLiveAssistant()
+
+        async def frames():
+            yield "already-started"
+            assistant._audio_gate.on_server_event({
+                "type": "session.delegation.created",
+                "delegation": {"id": "faq-1", "target": "responses"},
+            })
+            yield "filler-during-lookup"
+            assistant._audio_gate.on_server_event({
+                "type": "response.event", "delegation_id": "faq-1",
+                "event": {"type": "response.completed"},
+            })
+            yield "old-filler-tail"
+
+        spoken = [frame async for frame in assistant.realtime_audio_output_node(frames(), None)]
+        self.assertEqual(["already-started"], spoken)
 
 
 if __name__ == "__main__":
