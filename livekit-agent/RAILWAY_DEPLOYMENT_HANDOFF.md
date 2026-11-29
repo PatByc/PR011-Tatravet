@@ -3,9 +3,10 @@
 This directory is the deployable copy of the PR011 GPT-Live agent from
 `PatByc/voice-ai-agentic-builder` commit
 `1903d46f30f41a9377183e8c0e1ce5a67dd45d95`. This copy runs as its own
-Railway service. Its GPT-Live voice is Cedar. The worker uses native Responses
-delegation: the backend applies the urgent veterinary policy before deciding
-whether to call the approved FAQ tool. The historical variant key remains
+Railway service. Its GPT-Live voice is Cedar. The worker uses client delegation:
+local code retrieves approved FAQ entries, while GPT-Live checks relevance and
+speaks the answer. Obvious emergency terms skip FAQ retrieval so GPT-Live can
+apply the urgent safety policy. The historical variant key remains
 `gpt-live-client` to keep the existing Railway variable valid. The Upstash
 index, `topK: 3`, and pinned dependencies remain the same.
 
@@ -64,13 +65,13 @@ python test_upstash_faq.py
 
 The Upstash check must report results sourced from
 `KB_PR011_Tatravet_v2.md`. `settings.json` must select `gpt-live-client`,
-`openai/gpt-live-1`, Cedar (`cedar`), `delegation="responses"`, backend model
-`gpt-5.4-mini`, and agent name `pr011-tatravet`. The query uses namespace
+`openai/gpt-live-1`, Cedar (`cedar`), `delegation="client"`, and agent name
+`pr011-tatravet`. The query uses namespace
 `pr011-faq` with `topK: 3`.
 
 ## Acceptance and routing boundary
 
-For urgent veterinary situations, the agent gives a short referral to a 24-hour veterinary clinic and closes without promising a callback, transfer or urgent appointment. It reads today's opening status from the approved Upstash hours entry at session start; missing or holiday-specific hours remain unknown. Routine after-hours questions do not receive the urgent callback status. The post-call report now includes a boolean `urgent`; deploy the dashboard webhook that accepts it before deploying this worker. Check a synthetic urgent call and an ordinary after-hours question in an isolated environment before a live SIP acceptance call.
+For urgent veterinary situations, the agent gives a short referral to a 24-hour veterinary clinic, says reception will call back when available, and closes without promising a transfer or urgent appointment. It reads today's opening status from the approved Upstash hours entry at session start; missing or holiday-specific hours remain unknown. Routine after-hours questions do not receive the urgent callback status. The post-call report now includes a boolean `urgent`; deploy the dashboard webhook that accepts it before deploying this worker. Check a synthetic urgent call and an ordinary after-hours question in an isolated environment before a live SIP acceptance call.
 
 Railway logs must show a persistent registered worker named
 `pr011-tatravet`, with no missing-variable, import, prompt, or authentication

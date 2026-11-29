@@ -13,8 +13,7 @@
         "pipeline": "gpt-live-client",
         "model": "openai/gpt-live-1",
         "voice": "cedar",
-        "delegation": "responses",
-        "backend_model": "gpt-5.4-mini",
+        "delegation": "client",
         "knowledge": "upstash-pr011-faq"
       },
       "cascade-rag": {
