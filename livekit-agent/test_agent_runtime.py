@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,6 +16,7 @@ for name in (
 from agent import (  # noqa: E402
     GPTLiveAssistant,
     GPT_LIVE_BACKEND_ADDENDUM,
+    _first_message_for_now,
     _is_terminal_farewell,
     _sip_caller_number,
     variant,
@@ -51,6 +53,19 @@ class AgentRuntimeTests(unittest.TestCase):
             second = GPTLiveAssistant().instructions
         self.assertIn("Current date and time in Poland: first", first)
         self.assertIn("Current date and time in Poland: second", second)
+
+    def test_greeting_uses_warsaw_hour_at_morning_and_evening_boundaries(self) -> None:
+        cases = (
+            (datetime(2026, 11, 29, 4, 59, tzinfo=UTC), "Dobry wieczór"),
+            (datetime(2026, 11, 29, 5, 0, tzinfo=UTC), "Dzień dobry"),
+            (datetime(2026, 11, 29, 16, 59, tzinfo=UTC), "Dzień dobry"),
+            (datetime(2026, 11, 29, 17, 0, tzinfo=UTC), "Dobry wieczór"),
+        )
+        for instant, greeting in cases:
+            with self.subTest(instant=instant):
+                message = _first_message_for_now(instant)
+                self.assertTrue(message.startswith(f"{greeting}, tutaj recepcja Tatravet"))
+                self.assertEqual(1, message.count("W czym mogę pomóc?"))
 
     def test_urgent_veterinary_instructions_and_confirmed_closed_status(self) -> None:
         instructions = GPTLiveAssistant(clinic_status="closed").instructions

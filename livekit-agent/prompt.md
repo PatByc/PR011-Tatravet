@@ -166,5 +166,5 @@ For clinic-specific factual questions, answer only from relevant supplied contex
 ## First Message
 
 ```text
-Dzień dobry, tutaj recepcja Tatravet, jestem wirtualnym asystentem. Dla zapewnienia jak najlepszej obsługi rozmowa jest nagrywana. Informacje o prawach i prywatności znajdą Państwo na stronie liniavet.pl/prywatność. W czym mogę pomóc?
+{greeting}, tutaj recepcja Tatravet, jestem wirtualnym asystentem. Dla zapewnienia jak najlepszej obsługi rozmowa jest nagrywana. Informacje o prawach i prywatności znajdą Państwo na stronie liniavet.pl/prywatność. W czym mogę pomóc?
 ```

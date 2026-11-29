@@ -31,6 +31,7 @@ from temporal_context import (
     calendar_only_answer,
     faq_query_with_poland_date,
     is_opening_hours_question,
+    poland_now,
     runtime_calendar_context,
 )
 
@@ -102,6 +103,12 @@ GPT_LIVE_ADDENDUM = _markdown_block(prompt, "GPT-Live Addendum")
 GPT_LIVE_BACKEND_ADDENDUM = _markdown_block(prompt, "GPT-Live Backend Addendum")
 CASCADE_ADDENDUM = _markdown_block(prompt, "Cascaded RAG Addendum")
 FIRST_MESSAGE = _markdown_block(prompt, "First Message")
+
+
+def _first_message_for_now(now: datetime | None = None) -> str:
+    local_hour = poland_now(now).hour
+    greeting = "Dzień dobry" if 6 <= local_hour < 18 else "Dobry wieczór"
+    return FIRST_MESSAGE.format(greeting=greeting)
 
 
 def _session_instructions(addendum: str, caller_number: str | None = None, clinic_status: str = "unknown") -> str:
@@ -323,7 +330,7 @@ async def entrypoint(ctx: agents.JobContext):
         agent=assistant,
         room_options=room_io.RoomOptions(delete_room_on_close=True),
     )
-    await session.generate_reply(instructions=f"Say exactly in Polish: {FIRST_MESSAGE}")
+    await session.generate_reply(instructions=f"Say exactly in Polish: {_first_message_for_now()}")
 
 
 if __name__ == "__main__":
