@@ -1,8 +1,11 @@
+import logging
 import os
 
 import aiohttp
 from livekit.agents import RunContext, function_tool, utils
 from livekit.agents.llm import ToolError
+
+logger = logging.getLogger("pr011-livekit-faq")
 
 
 async def query_pr011_faq(data: str) -> list[dict]:
@@ -36,7 +39,11 @@ async def search_pr011_faq(context: RunContext, data: str) -> list[dict]:
     Args:
         data: Complete caller question with relevant conversational context, not keywords alone.
     """
+    logger.info("Approved FAQ lookup started")
     try:
-        return await query_pr011_faq(data)
+        results = await query_pr011_faq(data)
     except Exception as exc:
+        logger.warning("Approved FAQ lookup failed")
         raise ToolError("No reliable Tatravet knowledge result is available. Do not guess; refer the caller to clinic staff.") from exc
+    logger.info("Approved FAQ lookup completed: %d result(s)", len(results))
+    return results

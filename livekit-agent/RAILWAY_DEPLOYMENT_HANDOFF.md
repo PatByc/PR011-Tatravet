@@ -7,7 +7,8 @@ Railway service. Its GPT-Live voice is Cedar. The worker uses native Responses
 delegation: the backend applies the urgent veterinary policy before deciding
 whether to call the approved FAQ tool. The historical variant key remains
 `gpt-live-client` to keep the existing Railway variable valid. The Upstash
-index, `topK: 3`, and pinned dependencies remain the same.
+index and `topK: 3` remain the same. LiveKit Agents is pinned to 1.8.12 for
+missed-delegation recovery.
 
 ## Railway service
 
@@ -93,6 +94,11 @@ Dziękuję, to wszystko. Do widzenia.
 Expected facts: Saturday 10:00–15:00; USG is available; blood-test preparation
 is 12 hours fasting with a small amount of water two hours before, subject to
 individual instructions. Do not invent a consultation price or calendar access.
+Also test follow-ups after a service-availability answer: ask how to prepare an
+animal for abdominal USG and for RTG. Each follow-up must trigger a new FAQ
+lookup and return the approved preparation instructions without a second,
+contradictory spoken answer. Check an urgent situation in the same release: it
+must still receive the immediate safety referral without an FAQ lookup.
 For the Saturday-hours question, the first spoken words after delegation must
 give the hours directly. Also ask `Jakich lekarzy weterynarii macie?`; the
 answer should begin `W Tatravet pracują…`. In LiveKit Cloud → Sessions → Agent

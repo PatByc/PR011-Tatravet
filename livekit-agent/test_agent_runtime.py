@@ -1,8 +1,9 @@
+import asyncio
 import os
 import unittest
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 for name in (
     "LIVEKIT_URL",
@@ -17,6 +18,7 @@ from agent import (  # noqa: E402
     GPTLiveAssistant,
     GPT_LIVE_BACKEND_ADDENDUM,
     _first_message_for_now,
+    _gpt_live_model,
     _is_terminal_farewell,
     _sip_caller_number,
     variant,
@@ -25,6 +27,37 @@ from livekit import rtc  # noqa: E402
 
 
 class AgentRuntimeTests(unittest.TestCase):
+    def test_duplex_model_enables_missed_delegation_recovery(self) -> None:
+        with patch("agent.inference.DuplexModel") as model_factory:
+            _gpt_live_model("backend instructions")
+        options = model_factory.call_args.kwargs["extra_kwargs"]
+        self.assertTrue(options["delegation_recovery"])
+        self.assertEqual("responses", options["delegation"])
+        self.assertEqual("gpt-5.4-mini", options["responses_options"]["model"])
+
+    def test_delegation_log_omits_transcript_and_ids(self) -> None:
+        callbacks = {}
+
+        class FakeDuplexSession:
+            def on(self, name):
+                def register(callback):
+                    callbacks[name] = callback
+                    return callback
+                return register
+
+        assistant = GPTLiveAssistant()
+        with patch.object(GPTLiveAssistant, "duplex_session", new_callable=PropertyMock) as duplex:
+            duplex.return_value = FakeDuplexSession()
+            asyncio.run(assistant.on_enter())
+        with self.assertLogs("pr011-livekit-benchmark", level="INFO") as captured:
+            callbacks["delegation_created"](SimpleNamespace(
+                mode="responses", source="manual", id="private-id",
+                pending_transcript="private-transcript",
+            ))
+        self.assertIn("mode=responses source=manual", captured.output[0])
+        self.assertNotIn("private-id", captured.output[0])
+        self.assertNotIn("private-transcript", captured.output[0])
+
     def test_responses_delegation_has_faq_tool_and_safety_instructions(self) -> None:
         assistant = GPTLiveAssistant()
         self.assertEqual("responses", variant["delegation"])

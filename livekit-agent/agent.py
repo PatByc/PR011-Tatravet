@@ -158,6 +158,12 @@ class GPTLiveAssistant(Agent):
             tools=[search_pr011_faq],
         )
 
+    async def on_enter(self) -> None:
+        @self.duplex_session.on("delegation_created")
+        def log_delegation(event) -> None:
+            # Keep transcripts, delegation IDs, and caller details out of logs.
+            logger.info("GPT-Live delegation created: mode=%s source=%s", event.mode, event.source)
+
 
 class CascadedRAGAssistant(Agent):
     def __init__(self, caller_number: str | None = None) -> None:
@@ -238,6 +244,22 @@ async def on_session_end(ctx: agents.JobContext) -> None:
         logger.error("PR011 LiveKit end-of-call delivery failed")
 
 
+def _gpt_live_model(backend_instructions: str) -> inference.DuplexModel:
+    return inference.DuplexModel(
+        model=variant["model"],
+        voice=variant["voice"],
+        extra_kwargs={
+            "delegation": variant["delegation"],
+            "delegation_recovery": True,
+            "responses_options": {
+                "model": variant["backend_model"],
+                "instructions": backend_instructions,
+                "parallel_tool_calls": False,
+            },
+        },
+    )
+
+
 @server.rtc_session(agent_name=config["agent_name"], on_session_end=on_session_end)
 async def entrypoint(ctx: agents.JobContext):
     sip = {"is_sip": False, "caller": None}
@@ -283,20 +305,7 @@ async def entrypoint(ctx: agents.JobContext):
         backend_instructions = _session_instructions(
             GPT_LIVE_BACKEND_ADDENDUM, caller_number, clinic_status
         )
-        session = AgentSession(
-            llm=inference.DuplexModel(
-                model=variant["model"],
-                voice=variant["voice"],
-                extra_kwargs={
-                    "delegation": variant["delegation"],
-                    "responses_options": {
-                        "model": variant["backend_model"],
-                        "instructions": backend_instructions,
-                        "parallel_tool_calls": False,
-                    },
-                },
-            )
-        )
+        session = AgentSession(llm=_gpt_live_model(backend_instructions))
         assistant: Agent = GPTLiveAssistant(caller_number, clinic_status)
     elif pipeline == "cascade-rag":
         session = AgentSession(
