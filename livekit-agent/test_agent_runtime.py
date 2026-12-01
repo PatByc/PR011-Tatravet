@@ -118,7 +118,9 @@ class AgentRuntimeTests(unittest.TestCase):
             "Proszę skontaktować się z lecznicą. Recepcja oddzwoni, jak tylko będzie mogła. Do widzenia."
         ))
         self.assertTrue(_is_terminal_farewell("Dziękujemy za kontakt z Tatravet. Do widzenia."))
+        self.assertTrue(_is_terminal_farewell("Tatravet dziękuje za rozmowę. Do widzenia."))
         self.assertFalse(_is_terminal_farewell("Recepcja oddzwoni jak tylko będzie mogła."))
+        self.assertFalse(_is_terminal_farewell("Czy mogę jeszcze w czymś pomóc?"))
 
     def test_sip_number_uses_validated_attribute_or_identity(self) -> None:
         sip_kind = rtc.ParticipantKind.PARTICIPANT_KIND_SIP

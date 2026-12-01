@@ -205,10 +205,7 @@ class CascadedRAGAssistant(Agent):
 
 def _is_terminal_farewell(text: str) -> bool:
     normalized = " ".join(re.sub(r"[^\w\s]", " ", text.casefold()).split())
-    return normalized.endswith((
-        "dziękujemy za kontakt z tatravet do widzenia",
-        "recepcja oddzwoni jak tylko będzie mogła do widzenia",
-    ))
+    return normalized.endswith("do widzenia")
 
 
 server = AgentServer()
