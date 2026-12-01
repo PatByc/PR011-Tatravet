@@ -4,7 +4,7 @@
   "provider": "livekit",
   "status": "draft",
   "language": "pl",
-  "source_version": "V2.0",
+  "source_version": "V4.0",
   "livekit": {
     "agent_name": "pr011-tatravet",
     "default_variant": "gpt-live-client",
@@ -15,7 +15,7 @@
         "voice": "cedar",
         "delegation": "responses",
         "backend_model": "gpt-5.4-mini",
-        "knowledge": "upstash-pr011-faq"
+        "knowledge": "prompt-injected-v4"
       },
       "cascade-rag": {
         "pipeline": "cascade-rag",

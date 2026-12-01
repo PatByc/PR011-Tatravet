@@ -1,7 +1,12 @@
 import unittest
 from datetime import datetime, timezone
 
-from opening_hours import NO_CONFIRMED_HOURS, current_clinic_status, opening_hours_answer
+from opening_hours import (
+    NO_CONFIRMED_HOURS,
+    current_clinic_status,
+    current_clinic_status_from_text,
+    opening_hours_answer,
+)
 from temporal_context import (
     calendar_only_answer,
     current_poland_context,
@@ -34,6 +39,10 @@ class TemporalContextTests(unittest.TestCase):
         self.assertEqual(current_clinic_status([HOURS_RESULT], evening), "closed")
         self.assertEqual(current_clinic_status([HOURS_RESULT], holiday), "unknown")
         self.assertEqual(current_clinic_status([UNRELATED_RESULT], evening), "unknown")
+        self.assertEqual(current_clinic_status_from_text(HOURS_RESULT["data"], morning), "open")
+        self.assertEqual(current_clinic_status_from_text(HOURS_RESULT["data"], evening), "closed")
+        self.assertEqual(current_clinic_status_from_text(HOURS_RESULT["data"], holiday), "unknown")
+        self.assertEqual(current_clinic_status_from_text("no approved hours", morning), "unknown")
 
     def test_session_context_uses_warsaw_time(self) -> None:
         instant = datetime(2026, 3, 28, 23, 30, tzinfo=timezone.utc)

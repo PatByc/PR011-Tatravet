@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import os
 import unittest
 from datetime import UTC, datetime
@@ -9,29 +10,30 @@ for name in (
     "LIVEKIT_URL",
     "LIVEKIT_API_KEY",
     "LIVEKIT_API_SECRET",
-    "PR011_UPSTASH_VECTOR_REST_URL",
-    "PR011_UPSTASH_VECTOR_REST_TOKEN",
 ):
     os.environ.setdefault(name, "test-only")
 
 from agent import (  # noqa: E402
+    APPROVED_FACTS,
     GPTLiveAssistant,
     GPT_LIVE_BACKEND_ADDENDUM,
     _first_message_for_now,
     _gpt_live_model,
+    _inject_runtime_context,
     _is_terminal_farewell,
     _sip_caller_number,
     variant,
 )
 from livekit import rtc  # noqa: E402
+from opening_hours import current_clinic_status_from_text  # noqa: E402
 
 
 class AgentRuntimeTests(unittest.TestCase):
-    def test_duplex_model_enables_missed_delegation_recovery(self) -> None:
+    def test_duplex_model_uses_backend_without_faq_recovery(self) -> None:
         with patch("agent.inference.DuplexModel") as model_factory:
             _gpt_live_model("backend instructions")
         options = model_factory.call_args.kwargs["extra_kwargs"]
-        self.assertTrue(options["delegation_recovery"])
+        self.assertNotIn("delegation_recovery", options)
         self.assertEqual("responses", options["delegation"])
         self.assertEqual("gpt-5.4-mini", options["responses_options"]["model"])
 
@@ -58,14 +60,31 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertNotIn("private-id", captured.output[0])
         self.assertNotIn("private-transcript", captured.output[0])
 
-    def test_responses_delegation_has_faq_tool_and_safety_instructions(self) -> None:
+    def test_approved_facts_are_injected_without_faq_tool(self) -> None:
         assistant = GPTLiveAssistant()
         self.assertEqual("responses", variant["delegation"])
         self.assertEqual("gpt-5.4-mini", variant["backend_model"])
-        self.assertEqual(["search_pr011_faq"], [tool.info.name for tool in assistant.tools])
-        self.assertIn("do not call any tool", GPT_LIVE_BACKEND_ADDENDUM)
-        self.assertIn("Vector similarity alone does not establish relevance", GPT_LIVE_BACKEND_ADDENDUM)
+        self.assertEqual([], assistant.tools)
+        self.assertEqual("prompt-injected-v4", variant["knowledge"])
+        self.assertEqual(
+            "5e19db67d60fd6b68adb5354cf408472bfe52b8b5f4a53f1a2f44a9eb8943c5e",
+            hashlib.sha256(APPROVED_FACTS.encode()).hexdigest(),
+        )
+        self.assertIn("16 godzin na czczo", assistant.instructions)
+        self.assertIn("12 godzin na czczo", assistant.instructions)
+        self.assertIn("Clinic-specific factual questions are answered directly", GPT_LIVE_BACKEND_ADDENDUM)
+        backend = _inject_runtime_context(GPT_LIVE_BACKEND_ADDENDUM, None, "unknown")
+        self.assertNotIn("<approved_tatravet_facts>", backend)
+        self.assertIn("- Current date and time in Poland:", backend)
         self.assertIn("najbliższą całodobową lecznicą weterynaryjną", assistant.instructions)
+        self.assertEqual(
+            "open",
+            current_clinic_status_from_text(APPROVED_FACTS, datetime(2026, 12, 1, 10, 0, tzinfo=UTC)),
+        )
+        self.assertEqual(
+            "unknown",
+            current_clinic_status_from_text(APPROVED_FACTS, datetime(2026, 12, 24, 10, 0, tzinfo=UTC)),
+        )
 
     def test_runtime_values_are_inside_context(self) -> None:
         assistant = GPTLiveAssistant("+48123456789")

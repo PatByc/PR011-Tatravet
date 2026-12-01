@@ -134,3 +134,23 @@ def current_clinic_status(results: list[dict], now=None) -> str:
     except ValueError:
         return "unknown"
     return "open" if opens <= local.time() < closes else "closed"
+
+
+def current_clinic_status_from_text(approved_facts: str, now=None) -> str:
+    """Use the hours embedded in the approved prompt without a runtime lookup."""
+    local = poland_now(now)
+    if is_polish_public_holiday(local.date()):
+        return "unknown"
+    matches = (
+        WEEKDAY_HOURS.search(approved_facts),
+        SATURDAY_HOURS.search(approved_facts),
+        SUNDAY_HOURS.search(approved_facts),
+    )
+    if any(match is None for match in matches):
+        return "unknown"
+    match = matches[0 if local.weekday() < 5 else 1 if local.weekday() == 5 else 2]
+    try:
+        opens, closes = time.fromisoformat(match.group(1)), time.fromisoformat(match.group(2))
+    except ValueError:
+        return "unknown"
+    return "open" if opens <= local.time() < closes else "closed"

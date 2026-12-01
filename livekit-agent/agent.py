@@ -24,9 +24,9 @@ from livekit.agents import (
     room_io,
 )
 
-from livekit_upstash_faq import query_pr011_faq, search_pr011_faq
+from livekit_upstash_faq import query_pr011_faq
 from livekit_eocr import deliver_session_report, reporting_configured
-from opening_hours import NO_CONFIRMED_HOURS, current_clinic_status, opening_hours_answer
+from opening_hours import NO_CONFIRMED_HOURS, current_clinic_status_from_text, opening_hours_answer
 from temporal_context import (
     calendar_only_answer,
     faq_query_with_poland_date,
@@ -37,13 +37,7 @@ from temporal_context import (
 
 load_dotenv(ROOT / ".env")
 
-required_env = (
-    "LIVEKIT_URL",
-    "LIVEKIT_API_KEY",
-    "LIVEKIT_API_SECRET",
-    "PR011_UPSTASH_VECTOR_REST_URL",
-    "PR011_UPSTASH_VECTOR_REST_TOKEN",
-)
+required_env = ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
 missing_env = [name for name in required_env if not os.environ.get(name)]
 if missing_env:
     raise RuntimeError(f"Missing required environment variables: {', '.join(missing_env)}")
@@ -99,6 +93,9 @@ def _grounded_answer(question: str, results: list[dict]) -> tuple[str, str]:
 
 prompt = PROMPT_FILE.read_text(encoding="utf-8")
 SHARED_PROMPT = _markdown_block(prompt, "System Prompt")
+APPROVED_FACTS = SHARED_PROMPT.split("<approved_tatravet_facts>", 1)[1].split(
+    "</approved_tatravet_facts>", 1
+)[0]
 GPT_LIVE_ADDENDUM = _markdown_block(prompt, "GPT-Live Addendum")
 GPT_LIVE_BACKEND_ADDENDUM = _markdown_block(prompt, "GPT-Live Backend Addendum")
 CASCADE_ADDENDUM = _markdown_block(prompt, "Cascaded RAG Addendum")
@@ -111,18 +108,22 @@ def _first_message_for_now(now: datetime | None = None) -> str:
     return FIRST_MESSAGE.format(greeting=greeting)
 
 
-def _session_instructions(addendum: str, caller_number: str | None = None, clinic_status: str = "unknown") -> str:
+def _inject_runtime_context(template: str, caller_number: str | None, clinic_status: str) -> str:
     marker = "# Context\n"
-    if SHARED_PROMPT.count(marker) != 1:
-        raise ValueError("Expected one Context heading in the shared prompt")
+    if template.count(marker) != 1:
+        raise ValueError("Expected one Context heading in the prompt")
     phone_context = caller_number or "unavailable in call metadata"
-    shared = SHARED_PROMPT.replace(
+    return template.replace(
         marker,
         f"{marker}{runtime_calendar_context()}\n"
         f"- Tatravet status at call start, based on approved opening hours: {clinic_status}.\n"
         f"- Lead's phone number: {phone_context}\n",
         1,
     )
+
+
+def _session_instructions(addendum: str, caller_number: str | None = None, clinic_status: str = "unknown") -> str:
+    shared = _inject_runtime_context(SHARED_PROMPT, caller_number, clinic_status)
     return f"{shared}\n\n{addendum}"
 
 
@@ -150,12 +151,20 @@ except KeyError as exc:
         f"Unknown PR011_LIVEKIT_VARIANT '{variant_name}'. Available: {available}"
     ) from exc
 
+if variant["pipeline"] == "cascade-rag":
+    missing_knowledge_env = [
+        name for name in ("PR011_UPSTASH_VECTOR_REST_URL", "PR011_UPSTASH_VECTOR_REST_TOKEN")
+        if not os.environ.get(name)
+    ]
+    if missing_knowledge_env:
+        raise RuntimeError(f"Missing required environment variables: {', '.join(missing_knowledge_env)}")
+
 
 class GPTLiveAssistant(Agent):
     def __init__(self, caller_number: str | None = None, clinic_status: str = "unknown") -> None:
         super().__init__(
             instructions=_session_instructions(GPT_LIVE_ADDENDUM, caller_number, clinic_status),
-            tools=[search_pr011_faq],
+            tools=[],
         )
 
     async def on_enter(self) -> None:
@@ -247,7 +256,6 @@ def _gpt_live_model(backend_instructions: str) -> inference.DuplexModel:
         voice=variant["voice"],
         extra_kwargs={
             "delegation": variant["delegation"],
-            "delegation_recovery": True,
             "responses_options": {
                 "model": variant["backend_model"],
                 "instructions": backend_instructions,
@@ -290,16 +298,8 @@ async def entrypoint(ctx: agents.JobContext):
     caller_number = sip["caller"] if isinstance(sip["caller"], str) else None
     pipeline = variant["pipeline"]
     if pipeline == "gpt-live-client":
-        clinic_status = "unknown"
-        try:
-            hours = await asyncio.wait_for(
-                query_pr011_faq("W jakich godzinach Tatravet jest otwarte w tygodniu, weekendy i święta?"),
-                timeout=2,
-            )
-            clinic_status = current_clinic_status(hours)
-        except Exception:
-            logger.warning("Approved opening hours unavailable at session start")
-        backend_instructions = _session_instructions(
+        clinic_status = current_clinic_status_from_text(APPROVED_FACTS)
+        backend_instructions = _inject_runtime_context(
             GPT_LIVE_BACKEND_ADDENDUM, caller_number, clinic_status
         )
         session = AgentSession(llm=_gpt_live_model(backend_instructions))
