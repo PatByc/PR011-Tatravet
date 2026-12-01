@@ -54,7 +54,7 @@ export async function dashboard(params: URLSearchParams) {
     contactReason: true,
     endedReason: true,
   } as const;
-  const [calls, total, metrics, queue, outstanding, state] = await Promise.all([
+  const [calls, total, metrics, queue, outstanding, urgentOutstanding, state] = await Promise.all([
     db.call.findMany({
       where,
       select: listSelect,
@@ -81,6 +81,7 @@ export async function dashboard(params: URLSearchParams) {
       take: 8,
     }),
     db.call.count({ where: { isDemo: demo, followUp: { in: ["CALLBACK", "CALLBACK_URGENT"] } } }),
+    db.call.count({ where: { isDemo: demo, followUp: "CALLBACK_URGENT" } }),
     db.syncState.findUnique({ where: { id: activeProvider } }),
   ]);
   const daily: Record<string, number> = {};
@@ -116,6 +117,7 @@ export async function dashboard(params: URLSearchParams) {
     page,
     queue,
     outstanding,
+    urgentOutstanding,
     metrics: {
       count: metrics.length,
       seconds,

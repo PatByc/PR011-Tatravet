@@ -67,9 +67,11 @@ class AgentRuntimeTests(unittest.TestCase):
         self.assertEqual([], assistant.tools)
         self.assertEqual("prompt-injected-v4", variant["knowledge"])
         self.assertEqual(
-            "5e19db67d60fd6b68adb5354cf408472bfe52b8b5f4a53f1a2f44a9eb8943c5e",
+            "7f9d8228b266937bf16c4c102b9559daf856f457a433142df0bbaafc935fd1b1",
             hashlib.sha256(APPROVED_FACTS.encode()).hexdigest(),
         )
+        self.assertIn("Tatravet nie wykonuje badania echo serca", assistant.instructions)
+        self.assertIn("Raz w miesiącu istnieje możliwość konsultacji kardiologicznej", assistant.instructions)
         self.assertIn("16 godzin na czczo", assistant.instructions)
         self.assertIn("12 godzin na czczo", assistant.instructions)
         self.assertIn("Clinic-specific factual questions are answered directly", GPT_LIVE_BACKEND_ADDENDUM)

@@ -170,6 +170,9 @@ Tak. Tatravet oferuje szczepienia ochronne, odrobaczanie, porady dietetyczne, le
 ## Jakie badania i diagnostykę wykonuje Tatravet?
 Tatravet wykonuje USG, RTG, EKG, morfologię krwi, biochemię krwi, badania hormonów, badania moczu, badania mikroskopowe oraz testy diagnostyczne. Prowadzi diagnostykę we własnym laboratorium i współpracuje z Vetlab Polskie Laboratoria Weterynaryjne oraz IDEXX Laboratories. Nie mam potwierdzenia wykonywania tomografii komputerowej ani rezonansu magnetycznego. Sposób i termin odbioru wyników należy uzgodnić z personelem.
 
+## Czy Tatravet wykonuje echo serca i czy można umówić konsultację kardiologiczną?
+Tatravet nie wykonuje badania echo serca. Raz w miesiącu istnieje możliwość konsultacji kardiologicznej ze specjalistą. Termin konsultacji trzeba ustalić z recepcją. Konsultacja nie oznacza dostępności badania echo serca.
+
 ## Czy agent może podać lub omówić wyniki badań zwierzęcia?
 Nie. Agent nie ma dostępu do dokumentacji pacjenta ani wyników badań i nie może ich interpretować. Wyniki, ich znaczenie i dalsze postępowanie należy omówić z lekarzem weterynarii. Sposób odbioru wyników trzeba ustalić bezpośrednio z personelem Tatravet.
 

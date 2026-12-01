@@ -568,6 +568,24 @@ export default function Dashboard({
                 )}
                 {tab === "overview" && (
                   <>
+                    {data.urgentOutstanding > 0 && (
+                      <section className="urgent-summary" aria-label="Pilne zgłoszenia do oddzwonienia">
+                        <span className="urgent-summary-icon"><CircleAlert size={22} aria-hidden="true" /></span>
+                        <div className="urgent-summary-copy">
+                          <strong>Pilne zgłoszenia do oddzwonienia: {data.urgentOutstanding}</strong>
+                          <span>Sprawdź sprawy oznaczone jako pilne ze wszystkich dni.</span>
+                        </div>
+                        <button
+                          className="urgent-summary-action"
+                          onClick={() => {
+                            navigate("calls");
+                            setFollow("CALLBACK_URGENT");
+                          }}
+                        >
+                          Pokaż pilne <ArrowRight size={17} aria-hidden="true" />
+                        </button>
+                      </section>
+                    )}
                     <div className="overview-grid">
                       <section className="panel callback-panel">
                         <div className="section-title">
@@ -580,7 +598,7 @@ export default function Dashboard({
                         {data.queue.length ? (
                           data.queue.slice(0, 4).map((call) => (
                             <button
-                              className="callback-item"
+                              className={call.followUp === "CALLBACK_URGENT" ? "callback-item callback-item-urgent" : "callback-item"}
                               key={call.id}
                               onClick={() => setSelected(call.id)}
                             >

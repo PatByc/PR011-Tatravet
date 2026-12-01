@@ -2,7 +2,7 @@
 
 Skill: `/home/orion/.codex/skills/frontend-design/SKILL.md`.
 
-A quiet veterinary reception workspace: put calls requiring human attention first. Left-align content; use a persistent navigation column, a restrained statistics strip, and an asymmetric working area. The callback queue is the main distinctive element, paired with the hourly call chart. Tables provide a compact chronology, and a side drawer preserves context while staff reads a transcript.
+A quiet veterinary reception workspace: put calls requiring human attention first. Left-align content; use a persistent navigation column, a restrained statistics strip, and an asymmetric working area. Show a prominent red alert with a direct link to the filtered queue whenever unresolved urgent callbacks exist, including older calls. The callback queue is the main distinctive element, paired with the hourly call chart. Tables provide a compact chronology, and a side drawer preserves context while staff reads a transcript.
 
 Palette, derived from tatravet.pl's Elementor stylesheet: brand green #58AC27, secondary #7FB715, pale green #F1FEE9, white #FFFFFF, charcoal #333333. Dark green #32651B provides accessible buttons and text. Use self-hosted Poppins with Polish glyphs, 28px page headings, 15px section headings, 11–13px supporting/table text, and tabular numeric values.
 

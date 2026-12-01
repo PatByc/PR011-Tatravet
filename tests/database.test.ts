@@ -67,6 +67,7 @@ describe.skipIf(!enabled)("PostgreSQL integration", () => {
     expect((await db.call.findUniqueOrThrow({ where: { id: livekit.id } })).followUp).toBe("CALLBACK_URGENT");
     const urgentView = await dashboard(new URLSearchParams({ from: "2026-11-09", to: "2026-11-09" }));
     expect(urgentView.queue.some((call) => call.id === livekit.id)).toBe(true);
+    expect(urgentView.urgentOutstanding).toBe(1);
     expect(urgentView.reasons.find((item) => item.key === "urgent")?.value).toBe(1);
     expect(urgentView.reasons.reduce((sum, item) => sum + item.value, 0)).toBe(urgentView.metrics.count);
     expect((await db.call.findUniqueOrThrow({ where: { id: source.id } })).isVapiAgent).toBe(true);
@@ -75,6 +76,7 @@ describe.skipIf(!enabled)("PostgreSQL integration", () => {
     const updated = await db.call.findUniqueOrThrow({ where: { id: livekit.id } });
     expect(updated.note).toBe("Staff note");
     expect(updated.followUp).toBe("DONE");
+    expect((await dashboard(new URLSearchParams({ from: "2026-11-09", to: "2026-11-09" }))).urgentOutstanding).toBe(0);
     expect(updated.recordingState).toBe("NONE");
     await storeProviderCall("livekit", normalized, {
       finalReport: true, needsCallback: true,

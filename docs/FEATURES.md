@@ -24,7 +24,7 @@ The analytics tab groups each call by one structured contact reason supplied by 
 - Vapi-default provider configuration, call-provider provenance, and a separate LiveKit worker bundle with authenticated EOCR delivery, private-bucket replay, post-call analysis and audio archival. Staff-facing call views omit provider names. Production telephony routing remains manual.
 - LiveKit voice sessions greet callers with "Dzień dobry" from 06:00 to 17:59 Warsaw time or "Dobry wieczór" from 18:00 to 05:59. They receive the current Poland-local date, tomorrow, the day after tomorrow, and a validated SIP caller number. Calendar-only questions answer from those dates without external retrieval.
 - The active LiveKit test variant reads the approved V4 facts directly from its prompt. It does not call Upstash for factual answers; GPT-5.4 mini remains available for callback workflow decisions. The tagged `livekit-agent-v1.0.0` release preserves the earlier retrieval-backed behavior.
-- LiveKit refers described animal emergencies and time-sensitive after-hours concerns to a 24-hour veterinary clinic. Its post-call report can mark `Do oddzwonienia - Pilne`; the red status appears in the queue, call details, and chart as a separate category.
+- LiveKit refers described animal emergencies and time-sensitive after-hours concerns to a 24-hour veterinary clinic. Its post-call report can mark `Do oddzwonienia - Pilne`; the dashboard shows a prominent count and direct link to all urgent callbacks, with red status in the queue, call details, and chart.
 
 ## Awaiting external setup
 
