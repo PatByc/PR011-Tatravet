@@ -33,6 +33,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  ShieldCheck,
   X,
   CalendarDays,
   CircleAlert,
@@ -423,12 +424,20 @@ export default function Dashboard({
             </button>
           ))}
         </nav>
+        {userRole === "ADMIN" && (
+          <div className="mobile-admin-account">
+            <ShieldCheck size={15} aria-hidden="true" />
+            Zalogowano jako administrator
+          </div>
+        )}
         <div className="sidebar-bottom">
-          <div className="clinic-card">
-            <span className="clinic-avatar">T</span>
+          <div className={userRole === "ADMIN" ? "clinic-card admin-account" : "clinic-card"}>
+            <span className="clinic-avatar">
+              {userRole === "ADMIN" ? <ShieldCheck size={19} aria-hidden="true" /> : "T"}
+            </span>
             <div>
-              <strong>Tatravet</strong>
-              <span>Zakopane</span>
+              <strong>{userRole === "ADMIN" ? "Administrator" : "Tatravet"}</strong>
+              <span>{userRole === "ADMIN" ? `Konto: ${username}` : "Zakopane"}</span>
             </div>
           </div>
           <button className="logout" onClick={logout}>

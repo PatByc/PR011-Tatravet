@@ -7,7 +7,7 @@ The analytics tab groups each call by one structured contact reason supplied by 
 ## Implemented and locally verified
 
 - Polish responsive dashboard using Tatravet colors and self-hosted Poppins.
-- Shared clinic login with in-panel password changes, plus a separate administrator login whose password is set only through the Railway service shell. Passwords are stored as Argon2 hashes; resetting either account revokes only its own sessions.
+- Shared clinic login with in-panel password changes, plus a separate administrator login whose password is set only through the Railway service shell. The sidebar identifies administrator sessions on desktop and mobile. Passwords are stored as Argon2 hashes; resetting either account revokes only its own sessions.
 - Deployment startup checks for required variables and sanitized database error codes in server logs.
 - Searchable, paginated call history and transcript/detail view.
 - Timed assistant and caller turns when Vapi sends message timing; private recording archive and playback after the Railway bucket job is configured.

@@ -244,6 +244,11 @@ test("admin signs in but cannot change its password in Settings or through the A
   await page.getByLabel("Hasło", { exact: true }).fill("Test-only-admin-password-123!");
   await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rozmowy pod kontrolą" })).toBeVisible();
+  await expect(page.locator(".sidebar-bottom .admin-account")).toContainText("Administrator");
+  await expect(page.locator(".sidebar-bottom .admin-account")).toContainText("Konto: admin");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".mobile-admin-account")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
   await expect(page.getByText("Login administratora:")).toBeVisible();
   await expect(page.getByText("Hasło administratora można zmienić tylko w Railway.")).toBeVisible();

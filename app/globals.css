@@ -267,6 +267,16 @@ button.primary,
   gap: 10px;
   border-top: 1px solid var(--line);
 }
+.clinic-card.admin-account {
+  border-top-color: #dceccd;
+  border-radius: 8px;
+  background: #f3f8ee;
+}
+.clinic-card.admin-account .clinic-avatar {
+  background: #dceccd;
+  color: var(--green-dark);
+}
+.mobile-admin-account { display: none; }
 .clinic-avatar {
   display: grid;
   place-items: center;
@@ -1383,6 +1393,15 @@ progress::-moz-progress-bar {
     gap: 3px;
     margin-top: 18px;
     justify-content: space-between;
+  }
+  .mobile-admin-account {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 8px 0 12px;
+    color: var(--green-dark);
+    font-size: 10px;
+    font-weight: 600;
   }
   .nav-item {
     width: auto;
