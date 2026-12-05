@@ -12,6 +12,10 @@ Host the dashboard and PostgreSQL on Railway. Vapi call data arrives through web
 
 The copy-link action shares the normal panel URL. Users still log in; no access tokens or passwords appear in the URL. Store Argon2id password hashes and opaque hashed sessions in PostgreSQL. Login persists across browser restarts for three days from sign-in, with matching cookie and database expiry; logout and password changes revoke access earlier.
 
+## Accepted — separate operator login
+
+Keep one shared clinic account and one independent administrator account for the operator. Both can access the same single-clinic dashboard. Only the clinic account can change its password in Settings; the administrator password is created and rotated through the Railway service shell. The two reset commands target their respective roles and revoke only that account's sessions. No public registration or staff account management is added.
+
 ## Accepted — limited call data and durable follow-up
 
 Store transcripts, available summaries and call metadata, excluding Vapi costs. Preserve staff notes/statuses during provider synchronization. Show descriptive call analytics without claiming bookings or business outcomes. Retention must be agreed before real call collection.

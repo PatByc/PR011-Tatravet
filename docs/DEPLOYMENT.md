@@ -72,7 +72,24 @@ If deploying before Vapi is ready, omit its variables. Login and the empty dashb
 
 After migration, run `npm run account` inside the web service using Railway's service shell, with `CLINIC_USERNAME` and `CLINIC_PASSWORD` supplied securely for that command. Do not commit, print, or put the actual password in shell history. Remove bootstrap variables after execution.
 
-The same command recovers a forgotten password, changes the shared username, revokes all previous sessions, and clears the login throttle. The in-app password change requires the current password and logs out all devices. There is no public signup or email recovery service.
+The same command recovers a forgotten clinic password, changes the shared clinic username, revokes clinic sessions, and clears the login throttle. It never changes the administrator account. The in-app password change requires the current clinic password and logs out clinic devices only. There is no public signup or email recovery service.
+
+### Separate administrator login
+
+The administrator uses login `admin` and a separate password. It has the same dashboard access as the clinic account. The administrator password cannot be changed through Settings or the password API; only `npm run account:admin` creates or resets it. The command stores an Argon2 hash in PostgreSQL and revokes administrator sessions only. The clinic password and sessions remain intact. Do not store `ADMIN_PASSWORD` permanently in Railway Variables or pass its value on a command line.
+
+After deploying the migration and code, open an interactive shell inside the dashboard service with `railway ssh --service PR011-tatravet` (or copy the service's SSH command from Railway). In the service shell, run:
+
+```bash
+bash
+read -r -s -p 'Nowe hasło administratora: ' ADMIN_PASSWORD
+echo
+export ADMIN_PASSWORD
+npm run account:admin
+unset ADMIN_PASSWORD
+```
+
+Enter a unique password of 12–256 characters at the hidden prompt. The same steps rotate it later. The secret is not printed or saved in shell history. Keep it in a personal password manager. Do not use the clinic account recovery command to rotate the administrator password. [Railway SSH](https://docs.railway.com/cli/ssh).
 
 ## Three presentation calls in the real-data view
 

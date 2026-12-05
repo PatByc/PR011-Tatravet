@@ -19,11 +19,17 @@ const source = {
 };
 describe.skipIf(!enabled)("PostgreSQL integration", () => {
   beforeAll(async () => {
-    await db.call.deleteMany({ where: { id: { startsWith: "integration-" } } });
+    await db.call.deleteMany({ where: { OR: [
+      { id: { startsWith: "integration-" } },
+      { id: { startsWith: "livekit:integration-" } },
+    ] } });
   });
   afterAll(async () => {
     vi.restoreAllMocks();
-    await db.call.deleteMany({ where: { id: { startsWith: "integration-" } } });
+    await db.call.deleteMany({ where: { OR: [
+      { id: { startsWith: "integration-" } },
+      { id: { startsWith: "livekit:integration-" } },
+    ] } });
     await db.syncState.deleteMany();
     await db.$disconnect();
   });
@@ -167,8 +173,8 @@ describe.skipIf(!enabled)("PostgreSQL integration", () => {
         q: "Treść testowa",
       }),
     );
-    expect(result.total).toBe(1);
+    expect(result.total).toBe(2);
     expect(result.metrics.average).toBe(120);
-    expect(result.hours.find((h) => h.hour === "11:00")?.calls).toBe(1);
+    expect(result.hours.find((h) => h.hour === "11:00")?.calls).toBe(2);
   });
 });

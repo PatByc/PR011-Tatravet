@@ -139,9 +139,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 }
 export default function Dashboard({
   username,
+  userRole,
   publicUrl,
 }: {
   username: string;
+  userRole: "CLINIC" | "ADMIN";
   publicUrl: string;
 }) {
   const [tab, setTab] = useState<Tab>("overview");
@@ -828,6 +830,7 @@ export default function Dashboard({
                 {tab === "settings" && (
                   <SettingsPanel
                     username={username}
+                    userRole={userRole}
                     publicUrl={publicUrl}
                     copy={copy}
                     logout={logout}
@@ -1096,6 +1099,7 @@ function DailyChart({ data }: { data: Data["daily"] }) {
 }
 function SettingsPanel({
   username,
+  userRole,
   publicUrl,
   copy,
   logout,
@@ -1109,6 +1113,7 @@ function SettingsPanel({
   testNotification,
 }: {
   username: string;
+  userRole: "CLINIC" | "ADMIN";
   publicUrl: string;
   copy: () => void;
   logout: () => void;
@@ -1151,54 +1156,59 @@ function SettingsPanel({
       <section className="panel">
         <h2>Dostęp do panelu</h2>
         <p className="section-description">
-          Wspólny login przychodni: <strong>{username}</strong>
+          {userRole === "ADMIN" ? "Login administratora: " : "Wspólny login przychodni: "}
+          <strong>{username}</strong>
         </p>
-        <form onSubmit={change} className="password-form">
-          <label>
-            Obecne hasło
-            <input
-              type="password"
-              name="current"
-              required
-              maxLength={256}
-              autoComplete="current-password"
-            />
-          </label>
-          <label>
-            Nowe hasło
-            <input
-              type="password"
-              name="password"
-              required
-              minLength={12}
-              maxLength={256}
-              autoComplete="new-password"
-            />
-            <small>Co najmniej 12 znaków</small>
-          </label>
-          <label>
-            Powtórz nowe hasło
-            <input
-              type="password"
-              name="confirm"
-              required
-              minLength={12}
-              maxLength={256}
-              autoComplete="new-password"
-            />
-          </label>
-          {error && (
-            <p role="alert" className="error">
-              {error}
+        {userRole === "ADMIN" ? (
+          <p className="small muted">Hasło administratora można zmienić tylko w Railway.</p>
+        ) : (
+          <form onSubmit={change} className="password-form">
+            <label>
+              Obecne hasło
+              <input
+                type="password"
+                name="current"
+                required
+                maxLength={256}
+                autoComplete="current-password"
+              />
+            </label>
+            <label>
+              Nowe hasło
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={12}
+                maxLength={256}
+                autoComplete="new-password"
+              />
+              <small>Co najmniej 12 znaków</small>
+            </label>
+            <label>
+              Powtórz nowe hasło
+              <input
+                type="password"
+                name="confirm"
+                required
+                minLength={12}
+                maxLength={256}
+                autoComplete="new-password"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <button className="primary" disabled={busy}>
+              {busy ? "Zapisywanie…" : "Zmień hasło"}
+            </button>
+            <p className="small muted">
+              Zmiana hasła wyloguje wszystkie urządzenia.
             </p>
-          )}
-          <button className="primary" disabled={busy}>
-            {busy ? "Zapisywanie…" : "Zmień hasło"}
-          </button>
-          <p className="small muted">
-            Zmiana hasła wyloguje wszystkie urządzenia.
-          </p>
-        </form>
+          </form>
+        )}
         <button className="button" style={{ marginTop: 24 }} onClick={logout}>
           <LogOut size={16} />
           Wyloguj to urządzenie

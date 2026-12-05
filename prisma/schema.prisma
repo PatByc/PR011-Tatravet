@@ -5,10 +5,15 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+enum UserRole {
+  CLINIC
+  ADMIN
+}
 model User {
   id String @id @default(cuid())
   username String @unique
   passwordHash String
+  role UserRole @default(CLINIC)
   sessions Session[]
 }
 model Session {

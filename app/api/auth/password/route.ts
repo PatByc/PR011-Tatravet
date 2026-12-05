@@ -8,6 +8,8 @@ export async function POST(request: Request) {
   try {
     checkOrigin(request);
     const user = await requireUser();
+    if (user.role !== "CLINIC")
+      throw new HttpError(403, "Hasło administratora można zmienić tylko w Railway.");
     await limitLogin();
     const parsed = z
       .object({

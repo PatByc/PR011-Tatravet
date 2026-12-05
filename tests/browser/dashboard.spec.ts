@@ -1,11 +1,21 @@
 import { test, expect } from "@playwright/test";
 import { Pool } from "pg";
 import { createHash } from "node:crypto";
+import argon2 from "argon2";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+const execFileAsync = promisify(execFile);
 test.beforeAll(async () => {
   await pool.query('DELETE FROM "LoginLimit"');
+  const passwordHash = await argon2.hash("Test-only-admin-password-123!");
+  await pool.query(
+    'INSERT INTO "User" ("id", "username", "passwordHash", "role") VALUES ($1, $2, $3, $4) ON CONFLICT ("username") DO UPDATE SET "passwordHash" = EXCLUDED."passwordHash", "role" = EXCLUDED."role"',
+    ["test-admin-user", "admin", passwordHash, "ADMIN"],
+  );
 });
 test.afterAll(async () => {
+  await pool.query('DELETE FROM "User" WHERE "username" = $1', ["admin"]);
   await pool.end();
 });
 const credentials = {
@@ -58,7 +68,8 @@ test("clinic workflow, analytics, copy link and logout", async ({
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe("http://localhost:3111");
-  const callbackNumber = await page.locator(".callback-item").first().locator("strong").textContent();
+  const callbackNumber = await page.locator(".callback-item").first().locator("strong")
+    .evaluate((element) => element.firstChild?.textContent?.trim() || "");
   await page.locator(".callback-item").first().click();
   const dialog = page.getByRole("dialog");
   await expect(
@@ -227,7 +238,28 @@ test("urgent callback status is red in call history and its own chart category",
   await expect(urgent).toBeVisible();
   await expect(urgent.locator(".reason-swatch")).toHaveCSS("background-color", "rgb(201, 53, 53)");
 });
-test("password change revokes every session", async ({
+test("admin signs in but cannot change its password in Settings or through the API", async ({ page, request }) => {
+  await page.goto("/login");
+  await page.getByLabel("Login", { exact: true }).fill("admin");
+  await page.getByLabel("Hasło", { exact: true }).fill("Test-only-admin-password-123!");
+  await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Rozmowy pod kontrolą" })).toBeVisible();
+  await page.getByRole("button", { name: "Ustawienia", exact: true }).click();
+  await expect(page.getByText("Login administratora:")).toBeVisible();
+  await expect(page.getByText("Hasło administratora można zmienić tylko w Railway.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zmień hasło" })).toHaveCount(0);
+  const session = await page.context().request;
+  expect((await session.post("/api/auth/password", {
+    headers: { origin: "http://localhost:3111" },
+    data: { current: "Test-only-admin-password-123!", password: "Another-test-admin-password-123!" },
+  })).status()).toBe(403);
+  expect((await request.post("/api/auth/login", {
+    headers: { origin: "http://localhost:3111" },
+    data: { username: "admin", password: "Another-test-admin-password-123!" },
+  })).status()).toBe(401);
+});
+
+test("clinic password change revokes clinic sessions but keeps admin signed in", async ({
   request,
   playwright,
 }) => {
@@ -240,6 +272,11 @@ test("password change revokes every session", async ({
   };
   await request.post("/api/auth/login", options);
   await second.post("/api/auth/login", options);
+  const adminSession = await playwright.request.newContext({ baseURL: "http://localhost:3111" });
+  expect((await adminSession.post("/api/auth/login", {
+    headers: options.headers,
+    data: { username: "admin", password: "Test-only-admin-password-123!" },
+  })).status()).toBe(200);
   const temporary = "Temporary-test-password-987!";
   expect(
     (
@@ -251,6 +288,7 @@ test("password change revokes every session", async ({
   ).toBe(200);
   expect((await request.get("/api/dashboard")).status()).toBe(401);
   expect((await second.get("/api/dashboard")).status()).toBe(401);
+  expect((await adminSession.get("/api/dashboard")).status()).toBe(200);
   await request.post("/api/auth/login", {
     headers: options.headers,
     data: { ...credentials, password: temporary },
@@ -264,4 +302,64 @@ test("password change revokes every session", async ({
     ).status(),
   ).toBe(200);
   await second.dispose();
+  await adminSession.dispose();
+});
+
+test("Railway admin reset revokes only administrator sessions", async ({ playwright }) => {
+  await pool.query('DELETE FROM "LoginLimit"');
+  const clinic = await playwright.request.newContext({ baseURL: "http://localhost:3111" });
+  const admin = await playwright.request.newContext({ baseURL: "http://localhost:3111" });
+  const headers = { origin: "http://localhost:3111" };
+  try {
+    expect((await clinic.post("/api/auth/login", { headers, data: credentials })).status()).toBe(200);
+    expect((await admin.post("/api/auth/login", { headers, data: {
+      username: "admin", password: "Test-only-admin-password-123!",
+    } })).status()).toBe(200);
+    await execFileAsync("npm", ["run", "account:admin"], { env: {
+      ...process.env,
+      DATABASE_URL: process.env.TEST_DATABASE_URL,
+      ADMIN_PASSWORD: "Rotated-test-admin-password-123!",
+    } });
+    expect((await admin.get("/api/dashboard")).status()).toBe(401);
+    expect((await clinic.get("/api/dashboard")).status()).toBe(200);
+    expect((await admin.post("/api/auth/login", { headers, data: {
+      username: "admin", password: "Test-only-admin-password-123!",
+    } })).status()).toBe(401);
+    expect((await admin.post("/api/auth/login", { headers, data: {
+      username: "admin", password: "Rotated-test-admin-password-123!",
+    } })).status()).toBe(200);
+  } finally {
+    await execFileAsync("npm", ["run", "account:admin"], { env: {
+      ...process.env,
+      DATABASE_URL: process.env.TEST_DATABASE_URL,
+      ADMIN_PASSWORD: "Test-only-admin-password-123!",
+    } });
+    await clinic.dispose();
+    await admin.dispose();
+  }
+});
+
+test("clinic recovery command leaves the administrator password valid", async ({ playwright }) => {
+  const admin = await playwright.request.newContext({ baseURL: "http://localhost:3111" });
+  const headers = { origin: "http://localhost:3111" };
+  try {
+    expect((await admin.post("/api/auth/login", { headers, data: {
+      username: "admin", password: "Test-only-admin-password-123!",
+    } })).status()).toBe(200);
+    await execFileAsync("npm", ["run", "account"], { env: {
+      ...process.env,
+      DATABASE_URL: process.env.TEST_DATABASE_URL,
+      CLINIC_USERNAME: credentials.username,
+      CLINIC_PASSWORD: "Rotated-test-clinic-password-123!",
+    } });
+    expect((await admin.get("/api/dashboard")).status()).toBe(200);
+  } finally {
+    await execFileAsync("npm", ["run", "account"], { env: {
+      ...process.env,
+      DATABASE_URL: process.env.TEST_DATABASE_URL,
+      CLINIC_USERNAME: credentials.username,
+      CLINIC_PASSWORD: credentials.password,
+    } });
+    await admin.dispose();
+  }
 });

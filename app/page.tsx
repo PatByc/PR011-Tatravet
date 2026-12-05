@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const user = await getUser();
   if (!user) redirect("/login");
-  return <Dashboard username={user.username} publicUrl={publicUrl()} />;
+  return <Dashboard username={user.username} userRole={user.role} publicUrl={publicUrl()} />;
 }

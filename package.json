@@ -12,6 +12,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "account": "tsx scripts/account.ts",
+    "account:admin": "tsx scripts/admin-account.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "seed:showcase": "tsx scripts/seed-showcase.ts",
     "classify:call": "tsx scripts/classify-call.ts",
