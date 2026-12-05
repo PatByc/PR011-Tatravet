@@ -78,7 +78,7 @@ The same command recovers a forgotten clinic password, changes the shared clinic
 
 The administrator uses login `admin` and a separate password. It has the same dashboard access as the clinic account. The administrator password cannot be changed through Settings or the password API; only `npm run account:admin` creates or resets it. The command stores an Argon2 hash in PostgreSQL and revokes administrator sessions only. The clinic password and sessions remain intact. Do not store `ADMIN_PASSWORD` permanently in Railway Variables or pass its value on a command line.
 
-After deploying the migration and code, open an interactive shell inside the dashboard service with `railway ssh --service PR011-tatravet` (or copy the service's SSH command from Railway). In the service shell, run:
+After deploying the migration and code, open an interactive shell inside the dashboard service with `railway ssh --service PR011-Tatravet` (or copy the service's SSH command from Railway). In the service shell, run:
 
 ```bash
 bash
