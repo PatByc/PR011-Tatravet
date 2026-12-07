@@ -19,3 +19,11 @@ the same 24-hour averages after several full days with one idle process. Also
 check worker registration and first-call latency before drawing a conclusion
 about cost or caller experience. These averages are a baseline, not a savings
 estimate.
+
+## Deployment check
+
+Commit `d8442f8` deployed successfully to the production LiveKit worker on
+2026-12-07. The running image reports `_num_idle_processes = 1`, and the worker
+registered with LiveKit at 17:22 UTC. No test call was placed during this
+cost-reduction change, so first-call latency and concurrent-call behavior still
+need observation on real calls.
