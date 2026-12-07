@@ -217,7 +217,7 @@ def _is_terminal_farewell(text: str) -> bool:
     return normalized.endswith("do widzenia")
 
 
-server = AgentServer()
+server = AgentServer(num_idle_processes=1)
 _sip_sessions: dict[str, dict[str, object]] = {}
 
 
