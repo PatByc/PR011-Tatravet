@@ -94,12 +94,13 @@ const browserNotificationPermission = (): BrowserNotificationPermission =>
   typeof Notification === "undefined" || !window.isSecureContext
     ? "unsupported"
     : Notification.permission;
-type BrowserKind = "edge" | "chrome" | "firefox" | "safari" | "other";
+type BrowserKind = "edge" | "chrome" | "firefox" | "opera" | "safari" | "other";
 const browserKind = (): BrowserKind => {
   const agent = navigator.userAgent;
   if (/\bEdg(?:A|iOS)?\//.test(agent)) return "edge";
   if (/\b(?:Firefox|FxiOS)\//.test(agent)) return "firefox";
-  if (/\b(?:OPR|Opera|SamsungBrowser)\//.test(agent)) return "other";
+  if (/\b(?:OPR|Opera|OPiOS|OPX|OPT)\//.test(agent)) return "opera";
+  if (/\bSamsungBrowser\//.test(agent)) return "other";
   if (/\b(?:Chrome|CriOS)\//.test(agent)) return "chrome";
   if (/\bSafari\//.test(agent)) return "safari";
   return "other";
@@ -108,6 +109,7 @@ const notificationPermissionSteps: Record<BrowserKind, string> = {
   edge: "W Edge kliknij ikonę informacji o witrynie po lewej stronie adresu → Ustawienia witryny → Powiadomienia → Zezwalaj.",
   chrome: "W Chrome kliknij ikonę informacji o witrynie po lewej stronie adresu i włącz Powiadomienia.",
   firefox: "W Firefox kliknij ikonę tarczy po lewej stronie adresu → Połączenie → Więcej informacji → Uprawnienia → Wysyłanie powiadomień → Zezwalaj.",
+  opera: "W Opera otwórz Ustawienia → Prywatność i bezpieczeństwo → Ustawienia witryn → Powiadomienia i dodaj tę witrynę do dozwolonych.",
   safari: "W Safari otwórz Safari → Ustawienia → Witryny → Powiadomienia i zezwól tej witrynie.",
   other: "Zezwól tej witrynie na powiadomienia w ustawieniach przeglądarki.",
 };
