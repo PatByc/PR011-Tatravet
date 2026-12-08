@@ -31,7 +31,7 @@ These are projections, not invoice totals. See
 [the measurement record](evals/2026-12-07-livekit-idle-processes.md).
 Additional simultaneous calls may wait for a new job process to start.
 
-## Current experiment: skip unused local inference preload
+## Second optimization: skip unused local inference preload
 
 LiveKit Agents 1.8.12 preloads a local VAD and `v1-mini` end-of-turn model in
 its Linux forkserver by default. Its `_preload.py` says the end-of-turn weights
@@ -47,11 +47,15 @@ The `cascade-rag` variant retains the SDK default. If a local detector or VAD
 is added to the GPT-Live session later, review this setting: skipping preload
 would move its loading cost to the first call.
 
-To evaluate the change, check that the worker registers, run a browser-room
-test of greeting, clinic answer, interruption and farewell, then compare the
-same 24-hour Railway CPU and RAM averages. A lower RAM number is expected but
-the size of the saving is unverified until measured. Do not compare billing
-period totals that mix old and new deployments.
+The local audio debugger passed clinic-answer and farewell checks. A synthetic
+browser-style room dispatched to the deployed worker and the agent joined.
+Immediately after deployment, Railway showed about 293 MB RAM, rising to about
+358 MB in the minutes after the test session, versus about 598 MB immediately
+before deployment.
+These are point-in-time readings. Compare the same 24-hour CPU and RAM averages
+before drawing a cost conclusion; the test has not verified SIP audio or
+barge-in. See [the experiment record](evals/2026-12-08-livekit-preload.md).
+Do not compare billing period totals that mix old and new deployments.
 
 ## Options considered
 
