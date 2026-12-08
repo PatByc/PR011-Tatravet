@@ -94,6 +94,23 @@ const browserNotificationPermission = (): BrowserNotificationPermission =>
   typeof Notification === "undefined" || !window.isSecureContext
     ? "unsupported"
     : Notification.permission;
+type BrowserKind = "edge" | "chrome" | "firefox" | "safari" | "other";
+const browserKind = (): BrowserKind => {
+  const agent = navigator.userAgent;
+  if (/\bEdg(?:A|iOS)?\//.test(agent)) return "edge";
+  if (/\b(?:Firefox|FxiOS)\//.test(agent)) return "firefox";
+  if (/\b(?:OPR|Opera|SamsungBrowser)\//.test(agent)) return "other";
+  if (/\b(?:Chrome|CriOS)\//.test(agent)) return "chrome";
+  if (/\bSafari\//.test(agent)) return "safari";
+  return "other";
+};
+const notificationPermissionSteps: Record<BrowserKind, string> = {
+  edge: "W Edge kliknij ikonę informacji o witrynie po lewej stronie adresu → Ustawienia witryny → Powiadomienia → Zezwalaj.",
+  chrome: "W Chrome kliknij ikonę informacji o witrynie po lewej stronie adresu i włącz Powiadomienia.",
+  firefox: "W Firefox kliknij ikonę tarczy po lewej stronie adresu → Połączenie → Więcej informacji → Uprawnienia → Wysyłanie powiadomień → Zezwalaj.",
+  safari: "W Safari otwórz Safari → Ustawienia → Witryny → Powiadomienia i zezwól tej witrynie.",
+  other: "Zezwól tej witrynie na powiadomienia w ustawieniach przeglądarki.",
+};
 const tabs = [
   { id: "overview" as const, label: "Przegląd", icon: LayoutDashboard },
   { id: "calls" as const, label: "Połączenia", icon: Phone },
@@ -165,6 +182,7 @@ export default function Dashboard({
   const [notifyStatus, setNotifyStatus] = useState("");
   const [notifyPending, setNotifyPending] = useState(false);
   const [browserPermission, setBrowserPermission] = useState<BrowserNotificationPermission>("unsupported");
+  const [browser, setBrowser] = useState<BrowserKind>("other");
   const [unreadCallCount, setUnreadCallCount] = useState(0);
   const [newCallAlert, setNewCallAlert] = useState({ count: 0, callbackCount: 0 });
   const generation = useRef(0);
@@ -209,6 +227,7 @@ export default function Dashboard({
   }, []);
   useEffect(() => {
     const savedEnabled = localStorage.getItem(notificationKeys.enabled) === "true";
+    setBrowser(browserKind());
     setBrowserPermission(browserNotificationPermission());
     if (savedEnabled && typeof Notification === "undefined") {
       localStorage.setItem(notificationKeys.enabled, "false");
@@ -243,7 +262,9 @@ export default function Dashboard({
       return;
     }
     setNotifyPending(true);
-    setNotifyStatus("Czekam na zgodę przeglądarki. Jeśli nie widzisz pytania, sprawdź ikonę przy adresie strony.");
+    setNotifyStatus(browser === "edge"
+      ? "Sprawdź małą ikonę prośby o powiadomienia przy pasku adresu. Edge może nie pokazać dużego okna z pytaniem."
+      : "Sprawdź prośbę o zgodę na powiadomienia w przeglądarce.");
     let permissionTimeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const permission = Notification.permission === "granted"
@@ -255,13 +276,13 @@ export default function Dashboard({
         ]);
       const effectivePermission = permission === "timeout" ? Notification.permission : permission;
       if (permission === "timeout" && effectivePermission !== "granted") {
-        setNotifyStatus("Przeglądarka nie pokazała prośby. Otwórz Ustawienia → Prywatność i bezpieczeństwo → Ustawienia witryny → Powiadomienia, zezwól tej stronie i kliknij ponownie „Włącz powiadomienia”.");
+        setNotifyStatus(`Przeglądarka nie pokazała prośby. ${notificationPermissionSteps[browser]} Wróć do panelu i kliknij ponownie „Włącz powiadomienia systemowe”.`);
         return;
       }
       if (effectivePermission !== "granted") {
         setNotifyStatus(effectivePermission === "denied"
-          ? "Powiadomienia zablokowane. Zmień uprawnienia tej witryny przy pasku adresu."
-          : "Nie udzielono zgody. Kliknij ponownie i sprawdź ikonę przy pasku adresu.");
+          ? `Powiadomienia zablokowane. ${notificationPermissionSteps[browser]}`
+          : `Nie udzielono zgody. ${browser === "edge" ? "Edge może pokazać tylko małą ikonę prośby przy pasku adresu. " : "Sprawdź prośbę o zgodę w przeglądarce. "}${notificationPermissionSteps[browser]} Potem kliknij ponownie.`);
         return;
       }
       localStorage.setItem(notificationKeys.enabled, "true");
@@ -849,6 +870,7 @@ export default function Dashboard({
                     notifyStatus={notifyStatus}
                     notifyPending={notifyPending}
                     browserPermission={browserPermission}
+                    browser={browser}
                     toggleNotifications={toggleNotifications}
                     testNotification={testNotification}
                   />
@@ -1118,6 +1140,7 @@ function SettingsPanel({
   notifyStatus,
   notifyPending,
   browserPermission,
+  browser,
   toggleNotifications,
   testNotification,
 }: {
@@ -1132,6 +1155,7 @@ function SettingsPanel({
   notifyStatus: string;
   notifyPending: boolean;
   browserPermission: BrowserNotificationPermission;
+  browser: BrowserKind;
   toggleNotifications: () => void;
   testNotification: () => void;
 }) {
@@ -1232,7 +1256,7 @@ function SettingsPanel({
             <Bell size={17} />
             {notifyPending ? "Oczekiwanie na zgodę…" : notifyEnabled ? "Wyłącz powiadomienia systemowe" : "Włącz powiadomienia systemowe"}
           </button>
-          {browserPermission === "denied" && <p className="small muted notification-help">Aby zezwolić, otwórz uprawnienia witryny przy pasku adresu i wybierz Powiadomienia → Zezwalaj.</p>}
+          {browserPermission === "denied" && <p className="small muted notification-help">{notificationPermissionSteps[browser]}</p>}
           {browserPermission === "unsupported" && <p className="small muted notification-help">Powiadomienia w panelu nadal będą widoczne przy otwartej karcie.</p>}
           {notifyEnabled && <button className="text-button notification-test" onClick={testNotification}>Wyślij powiadomienie testowe</button>}
           {notifyStatus && <p className="notification-feedback" role="status" aria-live="polite">{notifyStatus}</p>}
