@@ -151,6 +151,11 @@ except KeyError as exc:
         f"Unknown PR011_LIVEKIT_VARIANT '{variant_name}'. Available: {available}"
     ) from exc
 
+if variant["pipeline"] == "gpt-live-client":
+    # GPT-Live handles turn detection and this session has no local VAD.
+    # Skip preloading unused local inference weights in the job forkserver.
+    os.environ.setdefault("LIVEKIT_AGENTS_PRELOAD_LOCAL_INFERENCE", "0")
+
 if variant["pipeline"] == "cascade-rag":
     missing_knowledge_env = [
         name for name in ("PR011_UPSTASH_VECTOR_REST_URL", "PR011_UPSTASH_VECTOR_REST_TOKEN")
